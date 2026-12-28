@@ -634,7 +634,7 @@ def _voice_chunks(text):
     out = []
     for part in re.split(f"({_CJK_RE.pattern})", text or ""):
         zh = bool(_CJK_RE.search(part))
-        if not re.search(r"\w", part):
+        if not re.search(r"[^\W_]", part):                # punctuation or a ___ blank
             continue
         if out and out[-1][0] == zh:
             out[-1] = (zh, out[-1][1] + ("，" if zh else " ") + part)
