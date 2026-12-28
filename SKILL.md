@@ -263,9 +263,11 @@ set the desired voice as the system voice in Spoken Content instead.)
 audio: the question (Basic `Front` → a separate `FrontAudio` field, so the
 first field Anki uses for duplicate detection stays untouched), `Back`,
 `Example` and `Note`; on Cloze cards the full sentence with the blank filled
-in plus `Extra` (all on the back), then `Example` and `Note`. HTML, emoji and
-Chinese text are stripped before speaking (the voice is English); ❌/✅ are
-read as "Wrong:"/"correct". A field is skipped when its existing term audio
+in plus `Extra` (all on the back), then `Example` and `Note`. HTML and
+emoji are stripped before speaking; ❌/✅ are read as "Wrong:"/"correct".
+**Chinese is read in Mandarin** by the Apple Shortcut "Mandarin TTS" (Siri Voice 4,
+which `say` can't use), English by the usual voice; if the shortcut is missing it
+falls back to Tingting and says so (`ZH_VOICE` / `ZH_FALLBACK` in `ankicli.py`). A field is skipped when its existing term audio
 already says the same thing. **Pronunciation and spelling cards are
 skipped** — front audio would give away what they test. Opt out per note with
 `"read_aloud": false`, or per push with `--no-read-aloud`. Existing notes:

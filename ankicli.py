@@ -94,6 +94,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import wave
+import threading
 import time
 import urllib.parse
 import urllib.request
@@ -582,19 +584,113 @@ def _synth_and_store(text, voice, prefix="acc"):
     if not (shutil.which("say") and shutil.which("afconvert")):
         print("  (skipping audio — macOS `say`/`afconvert` not found)")
         return None
-    digest = hashlib.md5(f"{voice or 'default'}:{text}".encode()).hexdigest()[:10]
+    mixed = bool(_CJK_RE.search(text))
+    key = f"{voice or 'default'}:{text}" + (f":{ZH_VOICE}" if mixed else "")
+    digest = hashlib.md5(key.encode()).hexdigest()[:10]
     filename = f"{prefix}-{_slug(text)}-{digest}.m4a"
     say_cmd = ["say"] + (["-v", voice] if voice else []) + ["-o", None, text]
     with tempfile.TemporaryDirectory() as d:
         aiff, m4a = os.path.join(d, "a.aiff"), os.path.join(d, "a.m4a")
-        say_cmd[say_cmd.index(None)] = aiff
-        subprocess.run(say_cmd, check=True)
+        if mixed:
+            aiff = os.path.join(d, "a.wav")
+            _say_mixed(text, voice, aiff, d)
+        else:
+            say_cmd[say_cmd.index(None)] = aiff
+            subprocess.run(say_cmd, check=True)
         subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", "-b", "64000",
                         aiff, m4a], check=True)
         with open(m4a, "rb") as fh:
             payload = base64.b64encode(fh.read()).decode()
     invoke("storeMediaFile", filename=filename, data=payload)
     return filename
+
+
+# --- Chinese speech ---------------------------------------------------------
+# A name from `say -v '?'`, or "shortcut:<name>" for an Apple Shortcut that turns
+# its input into spoken audio (`say` can't use the newer Siri voices).
+ZH_VOICE = "shortcut:Mandarin TTS"
+ZH_FALLBACK = "Tingting"
+_SHORTCUT_LOCK = threading.Lock()
+_zh_warned = False
+
+
+def _bilingual(s):
+    """Like _speakable, but keeps the Chinese for the Mandarin voice."""
+    runs = []
+
+    def hide(m):
+        if not re.search(r"[\u3400-\u9fff\uf900-\ufaff]", m[0]):
+            return ", "                                  # lone full-width punctuation
+        runs.append(m[0])
+        return chr(0xE000 + len(runs) - 1)
+    t = re.sub(r"\[sound:[^\]]*\]", " ", s or "")
+    t = _speakable(_CJK_RE.sub(hide, t) + " Zq") or ""
+    t = re.sub(r"\s*Zq$", "", t).strip(" .,;:—-=")
+    return re.sub(r"[\ue000-\uf8ff]", lambda m: runs[ord(m[0]) - 0xE000], t) or None
+
+
+def _voice_chunks(text):
+    """Split text into [(is_chinese, chunk)] in reading order."""
+    out = []
+    for part in re.split(f"({_CJK_RE.pattern})", text or ""):
+        zh = bool(_CJK_RE.search(part))
+        if not re.search(r"\w", part):
+            continue
+        if out and out[-1][0] == zh:
+            out[-1] = (zh, out[-1][1] + ("，" if zh else " ") + part)
+        else:
+            out.append((zh, part.strip() if zh else part.strip(" .,;:/()—-")))
+    return out
+
+
+def _say_zh(text, base):
+    """Speak Chinese to a file `base`.*; falls back to Tingting if the shortcut fails."""
+    global _zh_warned
+    txt = base + ".txt"
+    with open(txt, "w") as fh:
+        fh.write(re.sub(r"[／/]", "，", text))            # a slash is a pause, not a word
+    voice = ZH_VOICE
+    if voice.startswith("shortcut:"):
+        out = base + ".m4a"
+        try:
+            with _SHORTCUT_LOCK:
+                subprocess.run(["shortcuts", "run", voice[9:], "-i", txt, "-o", out],
+                               check=True, timeout=60, capture_output=True)
+            if os.path.getsize(out) > 0:
+                return out
+        except (OSError, subprocess.SubprocessError):
+            pass
+        if not _zh_warned:
+            _zh_warned = True
+            print(f"  (Mandarin shortcut {voice[9:]!r} unavailable - using {ZH_FALLBACK})")
+        voice = ZH_FALLBACK
+    out = base + ".aiff"
+    subprocess.run(["say", "-v", voice, "-o", out, "-f", txt], check=True)
+    return out
+
+
+def _say_mixed(text, voice, out, tmp):
+    """Speak mixed Chinese/English text into one wav, each part in its own voice."""
+    rate, pcm = 44100, []
+    for i, (zh, chunk) in enumerate(_voice_chunks(text)):
+        base = os.path.join(tmp, f"part{i}")
+        if zh:
+            src = _say_zh(chunk, base)
+        else:
+            src = base + ".aiff"
+            subprocess.run(["say"] + (["-v", voice] if voice else []) + ["-o", src, chunk],
+                           check=True)
+        wav = base + ".wav"
+        subprocess.run(["afconvert", "-f", "WAVE", "-d", f"LEI16@{rate}", "-c", "1", src, wav],
+                       check=True)
+        with wave.open(wav) as w:
+            frames = w.readframes(w.getnframes())
+        if len(frames) < rate * 2 * .1:                  # `say` can fail silently
+            raise RuntimeError(f"no speech produced for {'Chinese' if zh else 'English'} text")
+        pcm.append(frames)
+    with wave.open(out, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.writeframes((b"\0\0" * int(rate * .15)).join(pcm))
 
 
 def _embed(note, field, tag, prepend):
@@ -668,8 +764,8 @@ READ_ALOUD_FIELDS = {                    # model -> [(source field, target field
 }
 READ_ALOUD_SKIP_TYPES = {"Pronunciation", "Spelling"}
 
-# The TTS voice is English, so drop Chinese/CJK text and emoji/symbols (which
-# `say` would read out by name) before speaking.
+# _speakable is for the English voice only: it drops Chinese/CJK text and emoji/
+# symbols (which `say` would read out by name). _bilingual keeps the Chinese.
 _CJK_RE = re.compile(r"[　-〿㐀-鿿豈-﫿＀-￯]+")
 _SYMBOL_RE = re.compile(r"[←-⇿⌀-⏿①-➿⬀-⯿"
                         r"\U0001F000-\U0001FAFF️‍]")
@@ -708,12 +804,12 @@ def _read_aloud_plan(model, fields):
             continue                                     # already done
         if src == "Front" and "[sound:" in (fields.get("Front") or ""):
             continue                                     # listening card: has front audio
-        text = _speakable(fields.get(src, ""))
+        text = _bilingual(fields.get(src, ""))
         if not text:
             continue
         # Skip when the field's existing term audio already says the same thing.
         spoken = re.findall(r"\[sound:acc-(?!ra-)(.+?)-[0-9a-f]{10}\.m4a\]", cur)
-        if any(_norm_spoken(sp) == _norm_spoken(text) for sp in spoken):
+        if not _CJK_RE.search(text) and any(_norm_spoken(sp) == _norm_spoken(text) for sp in spoken):
             continue
         plan.append((src, dst, text))
     return plan
