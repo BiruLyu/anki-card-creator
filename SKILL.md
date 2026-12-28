@@ -374,3 +374,19 @@ AnkiConnect `findNotes`/`cardsInfo`.
 - **`AnkiCardCreator Cloze`** — fields `Text, Extra, Example, Note, Source`
   (native `{{c1::…}}` cloze).
 Both share one dark-mode-aware stylesheet defined in the CLI's `CARD_CSS`.
+
+## Anki Radio (hands-free listening episodes)
+
+`scripts/radio.py` turns cards into an audio episode (question, pause, answer, example,
+answer again; one chapter per card). It never grades or edits cards.
+
+    python3 scripts/radio.py --today --out x.m4a      # all due + today's new cards
+    python3 scripts/radio.py --count 30 --out x.m4a   # practice mix of studied cards
+
+**Daily job:** LaunchAgent `com.birulyu.anki-radio` runs `scripts/radio-daily.sh` at 4:00
+(syncs, then writes iCloud Drive `Anki Radio/YYYY-MM-DD.m4a`, keeps 30 days; log
+`~/Library/Logs/anki-radio.log`). `radio-daily.sh --tomorrow` previews the next day.
+New cards are drawn at random by Anki, so `anki_queue.py` asks Anki's scheduler on a
+temporary copy of the collection. It needs the `anki` package in
+`~/Library/Application Support/anki-radio/venv`; after an Anki update, reinstall the
+matching version (without it, due cards are right but new cards are a guess).
