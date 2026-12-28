@@ -40,7 +40,7 @@ transcript / doc into flashcards, or study a topic with spaced repetition.
 |--------|-------|------|-----------|
 | **Recall** | concept / meaning | the term (+ example) | Basic |
 | **Recognition** | the term | meaning (+ example) | Basic |
-| **Context** | sentence with a `{{c1::blank}}` | (auto) + notes | **Cloze** |
+| **Context** | sentence with a `{{c1::blank::hint}}` | (auto) + notes | **Cloze** |
 | **Concept** | a rule / "X vs Y" question | rule + 2 examples | Basic |
 | **Multimedia** | audio/image cue | written form + hint | Basic |
 | **Vocabulary map** | "name as many … as you can" | the cluster | Basic |
@@ -179,7 +179,7 @@ project, or the scratchpad if there's no natural home). Schema:
       "tags": ["subject", "topic::x"] },
 
     { "family": "context",
-      "text": "A sentence with the target {{c1::blanked out}}.",
+      "text": "A sentence with the target {{c1::blanked out::few-word hint}}.",
       "extra": "brief gloss shown on the back",
       "example": "optional extra example",
       "note": "optional", "source": "optional",
@@ -191,6 +191,15 @@ project, or the scratchpad if there's no natural home). Schema:
 Mapping: `family: "context"` (or any note with a `text` field) → **Cloze** note
 type; every other family → **Basic**. `deck` is optional (default
 `AnkiCardCreator`; override per-file or with `--deck`).
+
+**Every cloze gets a hint: `{{c1::answer::hint}}`.** Biru's rule (2026-11-27):
+the front shows `[hint]` instead of a bare `[...]`. The hint is a few words of
+meaning or role, in the style Biru uses when fixing cards by hand:
+`all {{c1::over the place::messy, no order, hard to follow}}`,
+`a {{c1::shot in the dark::wild guess, idiom}}`,
+`{{c1::present::show, verb}}`. For a grammar blank, name the slot instead:
+`It {{c1::helps::verb form after "it"}} us save…`. `push` refuses a file with
+a cloze that has no hint, or whose hint contains the answer.
 
 **The front must be answerable on its own.** A cloze card's front is the
 `text` field with the blank hidden — nothing else. Before writing one, cover
@@ -205,14 +214,13 @@ teach an arbitrary content word (a literary adjective, a one-off noun, slang)
 — any number of words could grammatically fill that blank, so the card is
 unsolvable without peeking at `extra`, which trains "flip immediately" instead
 of retrieval. For these:
-- Add a few words of paraphrase/definition **inside `text` itself** (still
-  front-visible, outside the `{{c1::…}}` span) — e.g. `The bricks were old
-  and {{c1::crumbly}} — they broke apart at the slightest touch.` — so the
-  sentence now semantically implies the answer; or
-- Use Anki's built-in cloze **hint**: `{{c1::crumbly::brittle, breaks apart
+- Make the built-in cloze **hint** do the work: `{{c1::crumbly::brittle, breaks apart
   easily}}` renders as a `[brittle, breaks apart easily]` placeholder on the
   front instead of `[...]`. Put a short (few-word) paraphrase there, in
   `text`, not in `extra` — `extra` is back-only and doesn't help the attempt.
+- If the hint alone is not enough, also add a few words of paraphrase **inside
+  `text`**, outside the cloze span: `The bricks were old and
+  {{c1::crumbly::brittle}}; they broke apart at the slightest touch.`
 - Never write a hint that contains the answer itself (or an unhyphenated
   inflection of it) — that just changes what gets copied from where.
 - If neither is natural (the word is truly arbitrary trivia, e.g. a proper

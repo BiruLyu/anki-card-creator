@@ -12,7 +12,7 @@
     },
     {
       "family": "context",
-      "text": "He said we could get rich overnight. That's already a red flag — sounds pretty {{c1::fishy}} to me.",
+      "text": "He said we could get rich overnight. That's already a red flag — sounds pretty {{c1::fishy::suspicious, not honest}} to me.",
       "extra": "<b>fishy</b> = suspicious / dishonest / off",
       "source": "AEE #2653",
       "tags": ["english", "aee::2653", "collocation", "topic::suspicion"]
@@ -36,7 +36,7 @@
     },
     {
       "family": "context",
-      "text": "It was fun, but the decorations were a bit {{c1::cheesy}} — bright dollar-store stuff, not classy.",
+      "text": "It was fun, but the decorations were a bit {{c1::cheesy::corny, trying too hard}} — bright dollar-store stuff, not classy.",
       "extra": "<b>cheesy</b> = cliché / corny / trying too hard",
       "source": "AEE #2653",
       "tags": ["english", "aee::2653", "collocation", "topic::humor"]
@@ -60,7 +60,7 @@
     },
     {
       "family": "context",
-      "text": "It's not really something that would be on his {{c1::radar}} — he'd never even thought about it.",
+      "text": "It's not really something that would be on his {{c1::radar::what someone notices}} — he'd never even thought about it.",
       "extra": "<code>on someone's radar</code> = something they're aware of / paying attention to",
       "note": "Opposite: <code>fly under the radar</code> = go unnoticed.",
       "source": "AEE #2653",
@@ -68,7 +68,7 @@
     },
     {
       "family": "context",
-      "text": "The average parent has a few cheesy jokes up their {{c1::sleeve}}, ready for the right moment.",
+      "text": "The average parent has a few cheesy jokes up their {{c1::sleeve::kept ready, idiom}}, ready for the right moment.",
       "extra": "<code>have something up your sleeve</code> = keep it ready / in reserve (often secretly)",
       "source": "AEE #2653",
       "tags": ["english", "aee::2653", "idiom", "topic::readiness"]
@@ -84,7 +84,7 @@
     },
     {
       "family": "context",
-      "text": "Anytime someone says you'll \"get rich overnight,\" that's a red {{c1::flag}}.",
+      "text": "Anytime someone says you'll \"get rich overnight,\" that's a red {{c1::flag::warning sign}}.",
       "extra": "<code>a red flag</code> = a warning sign that something is wrong",
       "source": "AEE #2653",
       "tags": ["english", "aee::2653", "idiom", "topic::warning"]
@@ -119,14 +119,14 @@
     },
     {
       "family": "context",
-      "text": "Everyone agreed to stay quiet about the candy, but someone {{c1::ratted on}} us — the teacher knows.",
+      "text": "Everyone agreed to stay quiet about the candy, but someone {{c1::ratted on::told the teacher about}} us — the teacher knows.",
       "extra": "<code>rat on someone</code> = tell on them to an authority",
       "source": "AEE #2632",
       "tags": ["english", "aee::2632", "phrasal-verb", "topic::betrayal"]
     },
     {
       "family": "context",
-      "text": "I know, but who would {{c1::rat us out}}? We're still getting all our work done.",
+      "text": "I know, but who would {{c1::rat us out::inform on us, object in the middle}}? We're still getting all our work done.",
       "extra": "<code>rat someone out</code> = inform on them (object in the middle)",
       "source": "AEE #2632",
       "tags": ["english", "aee::2632", "phrasal-verb", "topic::betrayal"]
@@ -142,7 +142,7 @@
     },
     {
       "family": "context",
-      "text": "Someone must be leaking our strategies to our competitors — I think we {{c1::have a rat}}.",
+      "text": "Someone must be leaking our strategies to our competitors — I think we {{c1::have a rat::there's an informant among us}}.",
       "extra": "<code>have a rat</code> = there's a traitor/informant among us",
       "source": "AEE #2632",
       "tags": ["english", "aee::2632", "idiom", "topic::betrayal"]
@@ -158,7 +158,7 @@
     },
     {
       "family": "context",
-      "text": "Scott's always giving us the {{c1::side-eye}} when we walk in late.",
+      "text": "Scott's always giving us the {{c1::side-eye::a suspicious sideways look}} when we walk in late.",
       "extra": "<code>give someone the side-eye</code> = a sideways look of suspicion or disapproval",
       "source": "AEE #2632",
       "tags": ["english", "aee::2632", "idiom", "topic::body-language"]

@@ -41,7 +41,7 @@ Cards JSON schema (see cards/example.json):
           "example": "...", "note": "...", "source": "...",
           "tags": ["english", "idiom"] },
         { "family": "context",                # -> native Cloze note type
-          "text": "It's going to {{c1::freeze}} tonight.",
+          "text": "It's going to {{c1::freeze::drop below 0 degrees}} tonight.",
           "extra": "...", "example": "...", "note": "...", "source": "...",
           "tags": ["english", "collocation"] }
       ]
@@ -94,11 +94,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 import urllib.error
 
 ANKI_URL = "http://127.0.0.1:8765"
+# AnkiConnect's `sync` returns while Anki is still syncing in the background;
+# until it finishes, every call fails with this error. invoke() waits it out.
+BUSY_ERROR = "Collection lifecycle operation is active"
+BUSY_TIMEOUT = 90  # seconds
 DEFAULT_DECK = "AnkiCardCreator"
 BASIC_MODEL = "AnkiCardCreator Basic"
 CLOZE_MODEL = "AnkiCardCreator Cloze"
@@ -410,8 +415,8 @@ SPELLING_FRONT += AUDIO_JS
 SPELLING_BACK += AUDIO_JS
 
 
-def invoke(action: str, **params):
-    """Call an AnkiConnect action; raise on error, return the result."""
+def _invoke_once(action: str, **params):
+    """Call an AnkiConnect action once; raise on error, return the result."""
     payload = json.dumps({"action": action, "version": 6, "params": params}).encode()
     req = urllib.request.Request(ANKI_URL, data=payload,
                                  headers={"Content-Type": "application/json"})
@@ -426,6 +431,21 @@ def invoke(action: str, **params):
     if data.get("error"):
         raise RuntimeError(f"AnkiConnect error on {action}: {data['error']}")
     return data.get("result")
+
+
+def invoke(action: str, **params):
+    """Call an AnkiConnect action, retrying while Anki is busy (e.g. finishing a
+    background sync); raise on any other error, return the result."""
+    deadline = time.monotonic() + BUSY_TIMEOUT
+    delay = 1.0
+    while True:
+        try:
+            return _invoke_once(action, **params)
+        except RuntimeError as e:
+            if BUSY_ERROR not in str(e) or time.monotonic() >= deadline:
+                raise
+            time.sleep(delay)
+            delay = min(delay * 2, 5.0)
 
 
 def _pre_sync(args):
@@ -804,10 +824,37 @@ def _apply_media(card, note, voice, enable, read_aloud=True):
             note["fields"][k] = _label_sounds(v)
 
 
+_CLOZE_SPAN_RE = re.compile(r"\{\{c\d+::((?:(?!\}\}).)*)\}\}", re.S)
+
+
+def _cloze_hint_problems(cards):
+    """Every cloze needs a front-visible hint, {{c1::answer::hint}}, that does not contain the answer."""
+    problems = []
+    for card in cards:
+        if not (card.get("family") == "context" or "text" in card):
+            continue
+        text = card.get("text", "")
+        spans = _CLOZE_SPAN_RE.findall(text)
+        if not spans:
+            problems.append(f"no {{{{c1::...}}}} in: {text[:70]}")
+        for span in spans:
+            answer, _, hint = span.partition("::")
+            if not hint.strip():
+                problems.append(f"no hint for '{answer}' in: {text[:70]}")
+            elif re.search(rf"\b{re.escape(answer.strip())}\b", hint, re.I):
+                problems.append(f"hint gives away '{answer}' in: {text[:70]}")
+    return problems
+
+
 def cmd_push(args):
-    _pre_sync(args)
     with open(args.file, encoding="utf-8") as f:
         data = json.load(f)
+    problems = _cloze_hint_problems(data["notes"])
+    if problems:
+        raise SystemExit(
+            "Nothing pushed. Every cloze needs a hint: {{c1::answer::a few words of meaning or role}}.\n  "
+            + "\n  ".join(problems) + "\nAdd the hints to the JSON file and push again.")
+    _pre_sync(args)
     deck = args.deck or data.get("deck") or DEFAULT_DECK
     voice = args.voice or DEFAULT_VOICE
     enable_media = not args.no_media
